@@ -1,0 +1,20 @@
+{
+  "source_account": {
+    "username": "YOUR_SOURCE_BITBUCKET_USERNAME",
+    "app_password": "YOUR_SOURCE_BITBUCKET_APP_PASSWORD"
+  },
+  "destination_account": {
+    "username": "YOUR_DESTINATION_BITBUCKET_USERNAME",
+    "app_password": "YOUR_DESTINATION_BITBUCKET_APP_PASSWORD"
+  },
+  "workspace_mapping": [
+    {
+      "source_workspace_id": "source-workspace-slug-1",
+      "destination_workspace_id": "destination-workspace-slug-1"
+    },
+    {
+      "source_workspace_id": "source-workspace-slug-2",
+      "destination_workspace_id": "destination-workspace-slug-2"
+    }
+  ]
+}
