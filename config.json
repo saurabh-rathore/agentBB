@@ -9,12 +9,16 @@
   },
   "workspace_mapping": [
     {
-      "source_workspace_id": "source-workspace-slug-1",
-      "destination_workspace_id": "destination-workspace-slug-1"
+      "source_workspace_id": "source-workspace-slug-for-full-migration",
+      "destination_workspace_id": "destination-workspace-slug-for-full-migration"
     },
     {
-      "source_workspace_id": "source-workspace-slug-2",
-      "destination_workspace_id": "destination-workspace-slug-2"
+      "source_workspace_id": "source-workspace-slug-for-selective-migration",
+      "destination_workspace_id": "destination-workspace-slug-for-selective-migration",
+      "repositories": [
+        "repo-slug-1",
+        "repo-slug-2"
+      ]
     }
   ]
 }

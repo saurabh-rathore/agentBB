@@ -46,34 +46,40 @@ Repeat this process for both the source and destination Bitbucket accounts.
 
 ### 4. Configure the Migration
 
-Open the `config.json` file and fill in your account details and workspace mapping:
+Open the `config.json` file and fill in your account details and workspace mapping. You can configure the migration to be for a full workspace or for a selection of repositories.
 
+-   Replace the placeholder values for `username` and `app_password` with your Bitbucket usernames and the App passwords you created in the previous step.
+-   The `workspace_mapping` section is a list that can contain multiple migration tasks.
+
+#### Full Workspace Migration
+
+To migrate all repositories from one workspace to another, create a mapping object with just the `source_workspace_id` and `destination_workspace_id`.
+
+Example:
 ```json
 {
-  "source_account": {
-    "username": "YOUR_SOURCE_BITBUCKET_USERNAME",
-    "app_password": "YOUR_SOURCE_BITBUCKET_APP_PASSWORD"
-  },
-  "destination_account": {
-    "username": "YOUR_DESTINATION_BITBUCKET_USERNAME",
-    "app_password": "YOUR_DESTINATION_BITBUCKET_APP_PASSWORD"
-  },
-  "workspace_mapping": [
-    {
-      "source_workspace_id": "source-workspace-slug-1",
-      "destination_workspace_id": "destination-workspace-slug-1"
-    },
-    {
-      "source_workspace_id": "source-workspace-slug-2",
-      "destination_workspace_id": "destination-workspace-slug-2"
-    }
+  "source_workspace_id": "source-workspace-slug-for-full-migration",
+  "destination_workspace_id": "destination-workspace-slug-for-full-migration"
+}
+```
+
+#### Selective Repository Migration
+
+To migrate only specific repositories from a workspace, add a `repositories` list to the mapping object. This list should contain the slugs of the repositories you want to migrate.
+
+Example:
+```json
+{
+  "source_workspace_id": "source-workspace-slug-for-selective-migration",
+  "destination_workspace_id": "destination-workspace-slug-for-selective-migration",
+  "repositories": [
+    "repo-slug-1",
+    "repo-slug-2"
   ]
 }
 ```
 
--   Replace the placeholder values for `username` and `app_password` with your Bitbucket usernames and the App passwords you created in the previous step.
--   In the `workspace_mapping` section, replace `source-workspace-slug-1` with the Workspace ID of your source workspace, and `destination-workspace-slug-1` with the Workspace ID of the corresponding destination workspace you created.
--   You can add more workspace mappings to the list if you need to migrate from multiple workspaces.
+You can combine both types of migration in the `config.json` file.
 
 ### 5. Run the Migration
 
@@ -85,7 +91,7 @@ python bitbucket_migrator.py
 
 The script will then:
 1.  Connect to your source Bitbucket account.
-2.  List all repositories in the source workspaces you've defined.
+2.  List all repositories in the source workspaces you've defined (or the selected ones).
 3.  For each repository, it will:
     -   Create a new, private repository with the same name in the corresponding destination workspace.
     -   Clone the source repository to a temporary local directory.

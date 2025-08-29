@@ -21,36 +21,38 @@ def load_config():
 
 
 def get_repositories(workspace_id, auth):
-    """Gets the list of repositories for a given workspace."""
+    """Gets the list of all repositories for a given workspace."""
     url = f"{BITBUCKET_API_BASE_URL}/repositories/{workspace_id}"
     repositories = []
     while url:
         response = requests.get(url, auth=auth)
-        response.raise_for_status()  # Raise an exception for bad status codes
+        response.raise_for_status()
         data = response.json()
         repositories.extend(data["values"])
         url = data.get("next")
     return repositories
 
 
+def get_repository(workspace_id, repo_slug, auth):
+    """Gets the details of a single repository."""
+    url = f"{BITBUCKET_API_BASE_URL}/repositories/{workspace_id}/{repo_slug}"
+    response = requests.get(url, auth=auth)
+    response.raise_for_status()
+    return response.json()
+
+
 def create_repository(workspace_id, repo_slug, auth):
     """Creates a new repository in the destination workspace."""
     url = f"{BITBUCKET_API_BASE_URL}/repositories/{workspace_id}/{repo_slug}"
     headers = {"Content-Type": "application/json"}
-    # Making the new repository private
     data = {"scm": "git", "is_private": True}
     response = requests.post(url, auth=auth, headers=headers, json=data)
     if response.status_code == 200:
         print(f"Repository {repo_slug} created successfully in workspace {workspace_id}.")
         return response.json()
-    # Handle case where repository already exists
     elif response.status_code == 400 and "already exists" in response.text:
         print(f"Repository {repo_slug} already exists in workspace {workspace_id}.")
-        # Need to get the repository details to return the clone URL
-        get_repo_url = f"{BITBUCKET_API_BASE_URL}/repositories/{workspace_id}/{repo_slug}"
-        get_response = requests.get(get_repo_url, auth=auth)
-        get_response.raise_for_status()
-        return get_response.json()
+        return get_repository(workspace_id, repo_slug, auth)
     else:
         response.raise_for_status()
 
@@ -60,23 +62,16 @@ def migrate_repository(source_repo, dest_repo_details, source_auth, dest_auth):
     repo_slug = source_repo['slug']
     temp_dir = f"./temp_clone_{repo_slug}"
 
-    # Get clone URLs with auth tokens
-    source_clone_url = next(
-        (link['href'] for link in source_repo['links']['clone'] if link['name'] == 'https'), None
-    )
-    dest_clone_url = next(
-        (link['href'] for link in dest_repo_details['links']['clone'] if link['name'] == 'https'), None
-    )
+    source_clone_url = next((link['href'] for link in source_repo['links']['clone'] if link['name'] == 'https'), None)
+    dest_clone_url = next((link['href'] for link in dest_repo_details['links']['clone'] if link['name'] == 'https'), None)
 
     if not source_clone_url or not dest_clone_url:
         print(f"Error: Could not find HTTPS clone URL for {repo_slug}")
         return
 
-    # Add auth to clone URLs
     source_clone_url = source_clone_url.replace('https://', f"https://{source_auth[0]}:{source_auth[1]}@")
     dest_clone_url = dest_clone_url.replace('https://', f"https://{dest_auth[0]}:{dest_auth[1]}@")
 
-    # Clone the repository
     print(f"Cloning {repo_slug} from source...")
     if os.path.exists(temp_dir):
         shutil.rmtree(temp_dir)
@@ -84,13 +79,16 @@ def migrate_repository(source_repo, dest_repo_details, source_auth, dest_auth):
 
     cloned_repo = Repo(temp_dir)
 
-    # Push to destination
     print(f"Pushing {repo_slug} to destination...")
-    cloned_repo.create_remote('destination', dest_clone_url)
-    cloned_repo.remotes.destination.push(all=True)
-    cloned_repo.remotes.destination.push(tags=True)
+    if 'destination' in cloned_repo.remotes:
+        destination_remote = cloned_repo.remotes.destination
+        destination_remote.set_url(dest_clone_url)
+    else:
+        destination_remote = cloned_repo.create_remote('destination', dest_clone_url)
 
-    # Clean up
+    destination_remote.push(all=True, force=True)
+    destination_remote.push(tags=True, force=True)
+
     print(f"Cleaning up for {repo_slug}...")
     shutil.rmtree(temp_dir)
     print(f"Migration of {repo_slug} completed successfully.")
@@ -105,13 +103,29 @@ def main():
     for mapping in config["workspace_mapping"]:
         source_workspace = mapping["source_workspace_id"]
         dest_workspace = mapping["destination_workspace_id"]
-        print(f"--- Migrating from {source_workspace} to {dest_workspace} ---")
+        print(f"\n--- Migrating from workspace '{source_workspace}' to '{dest_workspace}' ---")
 
         try:
-            source_repos = get_repositories(source_workspace, source_auth)
-            print(f"Found {len(source_repos)} repositories in {source_workspace}.")
+            repos_to_migrate = []
+            if "repositories" in mapping and mapping["repositories"]:
+                print(f"Selective migration for {len(mapping['repositories'])} repositories.")
+                for repo_slug in mapping["repositories"]:
+                    print(f"Fetching details for selective repo: {repo_slug}")
+                    try:
+                        repo_details = get_repository(source_workspace, repo_slug, source_auth)
+                        repos_to_migrate.append(repo_details)
+                    except requests.exceptions.HTTPError as e:
+                        if e.response.status_code == 404:
+                            print(f"Warning: Repository '{repo_slug}' not found in workspace '{source_workspace}'. Skipping.")
+                        else:
+                            raise
+            else:
+                print("Full workspace migration. Fetching all repositories.")
+                repos_to_migrate = get_repositories(source_workspace, source_auth)
 
-            for repo in source_repos:
+            print(f"Found {len(repos_to_migrate)} repositories to migrate.")
+
+            for repo in repos_to_migrate:
                 repo_slug = repo["slug"]
                 print(f"\nProcessing repository: {repo_slug}")
                 dest_repo_details = create_repository(dest_workspace, repo_slug, dest_auth)
