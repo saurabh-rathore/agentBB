@@ -79,7 +79,25 @@ Example:
 }
 ```
 
-You can combine both types of migration in the `config.json` file.
+#### Project-based Segregation
+
+You can also specify a destination project for the migrated repositories. If the project does not exist in the destination workspace, the script will create it.
+
+To do this, add `destination_project_key` (and optionally `destination_project_name`) to the mapping object.
+
+Example:
+```json
+{
+  "source_workspace_id": "source-workspace-slug",
+  "destination_workspace_id": "destination-workspace-slug",
+  "destination_project_key": "PROJ",
+  "destination_project_name": "Project Name"
+}
+```
+
+This is particularly useful when you want to migrate multiple source workspaces into a single destination workspace while keeping them logically grouped under different projects.
+
+You can combine these options in the `config.json` file.
 
 ### 5. Run the Migration
 
