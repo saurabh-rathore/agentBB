@@ -41,13 +41,41 @@ def get_repository(workspace_id, repo_slug, auth):
     return response.json()
 
 
-def create_repository(workspace_id, repo_slug, auth):
+def ensure_project_exists(workspace_id, project_key, project_name, auth):
+    """Checks if a project exists, and creates it if it doesn't."""
+    url = f"{BITBUCKET_API_BASE_URL}/workspaces/{workspace_id}/projects/{project_key}"
+    response = requests.get(url, auth=auth)
+    if response.status_code == 200:
+        print(f"Project {project_key} already exists in workspace {workspace_id}.")
+        return
+    elif response.status_code == 404:
+        print(f"Project {project_key} does not exist. Creating it...")
+        create_url = f"{BITBUCKET_API_BASE_URL}/workspaces/{workspace_id}/projects"
+        headers = {"Content-Type": "application/json"}
+        data = {
+            "key": project_key,
+            "name": project_name or project_key,
+            "is_private": True
+        }
+        create_response = requests.post(create_url, auth=auth, headers=headers, json=data)
+        if create_response.status_code in (200, 201):
+            print(f"Project {project_key} created successfully.")
+        else:
+            print(f"Failed to create project {project_key}: {create_response.text}")
+            create_response.raise_for_status()
+    else:
+        response.raise_for_status()
+
+
+def create_repository(workspace_id, repo_slug, auth, project_key=None):
     """Creates a new repository in the destination workspace."""
     url = f"{BITBUCKET_API_BASE_URL}/repositories/{workspace_id}/{repo_slug}"
     headers = {"Content-Type": "application/json"}
     data = {"scm": "git", "is_private": True}
+    if project_key:
+        data["project"] = {"key": project_key}
     response = requests.post(url, auth=auth, headers=headers, json=data)
-    if response.status_code == 200:
+    if response.status_code == 200 or response.status_code == 201:
         print(f"Repository {repo_slug} created successfully in workspace {workspace_id}.")
         return response.json()
     elif response.status_code == 400 and "already exists" in response.text:
@@ -103,7 +131,12 @@ def main():
     for mapping in config["workspace_mapping"]:
         source_workspace = mapping["source_workspace_id"]
         dest_workspace = mapping["destination_workspace_id"]
+        dest_project_key = mapping.get("destination_project_key")
+        dest_project_name = mapping.get("destination_project_name")
+
         print(f"\n--- Migrating from workspace '{source_workspace}' to '{dest_workspace}' ---")
+        if dest_project_key:
+            print(f"Destination project: {dest_project_key} ({dest_project_name or dest_project_key})")
 
         try:
             repos_to_migrate = []
@@ -125,10 +158,13 @@ def main():
 
             print(f"Found {len(repos_to_migrate)} repositories to migrate.")
 
+            if dest_project_key:
+                ensure_project_exists(dest_workspace, dest_project_key, dest_project_name, dest_auth)
+
             for repo in repos_to_migrate:
                 repo_slug = repo["slug"]
                 print(f"\nProcessing repository: {repo_slug}")
-                dest_repo_details = create_repository(dest_workspace, repo_slug, dest_auth)
+                dest_repo_details = create_repository(dest_workspace, repo_slug, dest_auth, dest_project_key)
                 migrate_repository(repo, dest_repo_details, source_auth, dest_auth)
 
         except requests.exceptions.RequestException as e:

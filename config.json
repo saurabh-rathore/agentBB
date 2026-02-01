@@ -10,7 +10,9 @@
   "workspace_mapping": [
     {
       "source_workspace_id": "source-workspace-slug-for-full-migration",
-      "destination_workspace_id": "destination-workspace-slug-for-full-migration"
+      "destination_workspace_id": "destination-workspace-slug-for-full-migration",
+      "destination_project_key": "MIGRATED_PROJECT",
+      "destination_project_name": "Migrated Repositories Project"
     },
     {
       "source_workspace_id": "source-workspace-slug-for-selective-migration",
